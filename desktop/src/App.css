@@ -1,0 +1,11 @@
+body { margin: 0; background: #f4f6f2; color: #183934; font: 16px/1.5 "Segoe UI", sans-serif; }
+main { max-width: 560px; margin: 7vh auto; padding: 0 28px; }
+small { letter-spacing: .14em; font-weight: 700; color: #15715e; }
+h1 { margin: 4px 0; font: bold 44px Georgia, serif; }
+p { margin: 8px 0 26px; color: #51645e; }
+label { font-weight: 600; }
+textarea, button, output { display: block; border-radius: 8px; font: inherit; }
+textarea { width: 100%; box-sizing: border-box; margin: 8px 0 14px; border: 1px solid #a9bbb4; padding: 12px; resize: vertical; }
+button { background: #096354; color: white; padding: 10px 20px; border: none; cursor: pointer; }
+button:hover { background: #08483e; }
+output:not(:empty) { background: #dcece2; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 20px; padding: 16px; }
