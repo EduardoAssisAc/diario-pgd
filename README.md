@@ -1,46 +1,53 @@
 # Diário PGD
 
-Aplicativo Windows para preparar descrições de atividades. Nesta primeira etapa os dados são fictícios e a prévia existe apenas em memória.
+O Diário PGD ajuda a preparar o texto que você vai copiar para o relatório do SGD. Nesta primeira versão, você escreve uma atividade e vê como ela fica junto do número de um chamado fictício.
 
-## Primeira execução
+**Use dados de exemplo.** A prévia desaparece ao fechar a janela. O aplicativo ainda não salva atividades nem envia informações ao SGD.
 
-Após instalar as [ferramentas de desenvolvimento](GUIA.md#2-prepare-o-windows), abra um novo PowerShell na raiz do repositório.
+## Abra o aplicativo
+
+Neste computador, o ambiente já está configurado. Se estiver em outro Windows, consulte a [preparação do ambiente](REFERENCIA.md#2-prepare-o-windows).
+
+Abra um novo PowerShell e entre na pasta que contém a interface do aplicativo.
 
 ```powershell
-Set-Location desktop
-npm.cmd ci
+Set-Location "$HOME\Documents\GitHub\diario-pgd\desktop"
+```
+
+Se acabou de clonar o repositório, execute `npm.cmd ci` uma vez nessa pasta para instalar as dependências. Na instalação que já preparamos, pule esse passo.
+
+Agora inicie o aplicativo.
+
+```powershell
 npm.cmd run tauri dev
 ```
 
-O primeiro comando entra na pasta da aplicação. O segundo instala as versões registradas no package-lock.json e só é necessário na preparação ou quando as dependências mudarem. O último inicia o Vite e compila o programa Rust com Cargo. Aguarde a janela nativa. Use Ctrl+C no terminal para encerrar.
+Mantenha o terminal aberto. Na primeira execução, você verá várias linhas com a palavra `Compiling`. É o Rust preparando o programa. Aguarde a janela **Diário PGD**.
 
-## Experimento
+## Faça seu primeiro teste
 
-1. Altere a descrição e clique em **Gerar prévia**. Confira se o chamado 0012 aparece abaixo do texto.
-2. Apague a descrição e clique novamente. A mensagem de validação vem do Rust.
-3. Acompanhe o trajeto da chamada nos três arquivos abaixo.
+1. Substitua a descrição por `Corrigi o filtro de matrículas.`
+2. Clique em **Gerar prévia**.
+3. Confira se aparecem estas duas linhas.
 
-| Arquivo | O que observar |
-|---|---|
-| [App.tsx](desktop/src/App.tsx) | O React chama invoke com a chave item. |
-| [lib.rs do desktop](desktop/src-tauri/src/lib.rs) | O comando Tauri recebe uma Atividade e encaminha o valor por referência. |
-| [lib.rs da biblioteca](laboratorio/src/lib.rs) | preparar valida o texto e devolve Ok ou Err. |
-
-## Testes e compilação
-
-A partir da raiz do repositório, execute as linhas abaixo. As duas primeiras funcionam sem abrir a janela. A última gera o executável de depuração sem instalador.
-
-```powershell
-cargo test --manifest-path laboratorio/Cargo.toml
-cargo run --manifest-path laboratorio/Cargo.toml --example previa
-Set-Location desktop
-npm.cmd run tauri build -- --debug --no-bundle
+```text
+Corrigi o filtro de matrículas.
+Chamado 0012
 ```
 
-O arquivo desktop/src-tauri/tauri.conf.json configura o título da janela e a comunicação com o Vite. O WebView2 exibe a interface. As ferramentas C++ fornecem o vinculador e o SDK para produzir o executável no Windows.
+Agora apague a descrição e clique novamente. A mensagem **Descreva o que foi feito.** indica que a validação funcionou.
 
-[Guia de Rust e Tauri](GUIA.md)
+Para encerrar, feche a janela. Se o terminal continuar ocupado, pressione Ctrl+C.
+
+## Escolha o que quer aprender
+
+| Quero… | Onde começar |
+|---|---|
+| Entender o que acontece quando clico no botão | [Guia passo a passo](GUIA.md) |
+| Localizar arquivos ou resolver um erro ao iniciar | [Mapa do aplicativo](desktop/README.md) |
+| Preparar o texto do relatório mensal | [Campos do SGD e exemplo](REFERENCIA.md#1-comece-pelo-que-o-sgd-recebe) |
+| Estudar Rust com mais profundidade | [Material de consulta](REFERENCIA.md) |
 
 ## Próximas etapas
 
-Persistência local em SQLite e revisão das entregas mensais. Na etapa de alimentação do diário, avaliar com o Dot a importação retroativa de dezembro de 2026 com revisão e prevenção de duplicatas. Manter registros de trabalho, comprovantes e credenciais fora do Git.
+Vamos adicionar o armazenamento local com SQLite e a revisão mensal por entrega. Depois, vamos avaliar como usar o Dot para importar atividades de dezembro de 2026, revisar os registros e evitar duplicações. Mantenha dados de trabalho, comprovantes e credenciais fora do Git.
