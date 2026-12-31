@@ -1,3 +1,5 @@
+> Material da primeira etapa. Os exemplos de prévia e as propostas de banco descrevem o protótipo. Para usar a versão atual, consulte o [manual](README.md).
+
 # Sua primeira leitura de Rust no Diário PGD
 
 De onde vem o texto **Chamado 0012** que aparece na prévia? Vamos seguir esse número desde o clique no React até a resposta do Rust.

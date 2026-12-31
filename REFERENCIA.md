@@ -1,3 +1,5 @@
+> Material da primeira etapa. Os exemplos de prévia e as propostas de banco descrevem o protótipo. Para usar a versão atual, consulte o [manual](README.md).
+
 # Material de consulta do Diário PGD
 
 Se este é o seu primeiro contato com Rust, comece pelo [guia passo a passo](GUIA.md). Volte aqui quando quiser aprofundar um assunto.

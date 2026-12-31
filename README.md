@@ -1,53 +1,43 @@
 # Diário PGD
 
-O Diário PGD ajuda a preparar o texto que você vai copiar para o relatório do SGD. Nesta primeira versão, você escreve uma atividade e vê como ela fica junto do número de um chamado fictício.
+Aplicativo local para registrar atividades e preparar o relatório mensal do participante no SGD.
 
-**Use dados de exemplo.** A prévia desaparece ao fechar a janela. O aplicativo ainda não salva atividades nem envia informações ao SGD.
+## Como fechar o mês
 
-## Abra o aplicativo
+1. Abra **Diário PGD** e escolha o mês pelas setas. Se estiver preenchendo dezembro em janeiro, volte um mês.
+2. Clique em **Nova atividade** e confirme a data. Use o nome da entrega do seu plano individual. Ao digitar, você poderá reaproveitar nomes já cadastrados.
+3. Descreva o que fez e o resultado. Em **Comprovantes**, clique em **Adicionar** para cada chamado, processo SEI ou link do GitLab. Registre impedimentos quando houver e salve.
+4. Para corrigir ou excluir uma atividade, use o lápis ao lado dela. A busca filtra a lista de atividades. O relatório sempre considera o mês inteiro.
+5. Abra **Relatório**. O diário reúne as atividades pelo nome da entrega em ordem de data, ignorando diferenças entre maiúsculas e minúsculas. Nomes escritos de outras formas podem criar grupos separados.
+6. Revise o texto de cada grupo. Se dois registros se referirem à mesma demanda, você pode resumir o texto antes de copiar. **Alterações no relatório são temporárias** e se perdem ao mudar de aba ou mês. Para guardar uma correção, edite o registro na aba Atividades.
+7. No SGD, crie o relatório do período, selecione a entrega correspondente e cole a descrição e os impedimentos nos respectivos campos. Informe manualmente resultado e quantidade conforme o plano. Verifique os comprovantes antes de assinar e enviar.
 
-Neste computador, o ambiente já está configurado. Se estiver em outro Windows, consulte a [preparação do ambiente](REFERENCIA.md#2-prepare-o-windows).
+O aplicativo não envia dados ao SGD. Os registros não incluem horas, percentuais ou imagens. A importação pelo Dot ainda não está implementada.
 
-Abra um novo PowerShell e entre na pasta que contém a interface do aplicativo.
+## Arquivos e backup
+
+O banco fica em `%LOCALAPPDATA%\br.dev.diariopgd\diario.sqlite`. O botão **Backup** cria uma cópia de todos os meses na pasta **Diário PGD** dentro de Documentos e informa o caminho completo. Guarde a cópia em local autorizado. O arquivo SQLite não tem senha.
+
+Para restaurar, feche o aplicativo, guarde uma cópia do banco atual em outra pasta e copie o backup escolhido para a pasta do banco com o nome `diario.sqlite`. A restauração substitui todos os meses pela versão da cópia.
+
+## Desenvolvimento
+
+Com Rust, WebView2, ferramentas C++ do Windows e Node 24 instalados, abra o PowerShell na raiz do repositório.
 
 ```powershell
-Set-Location "$HOME\Documents\GitHub\diario-pgd\desktop"
-```
-
-Se acabou de clonar o repositório, execute `npm.cmd ci` uma vez nessa pasta para instalar as dependências. Na instalação que já preparamos, pule esse passo.
-
-Agora inicie o aplicativo.
-
-```powershell
+Set-Location desktop
+npm.cmd ci
 npm.cmd run tauri dev
 ```
 
-Mantenha o terminal aberto. Na primeira execução, você verá várias linhas com a palavra `Compiling`. É o Rust preparando o programa. Aguarde a janela **Diário PGD**.
+Para testar e compilar, execute na pasta `desktop`.
 
-## Faça seu primeiro teste
-
-1. Substitua a descrição por `Corrigi o filtro de matrículas.`
-2. Clique em **Gerar prévia**.
-3. Confira se aparecem estas duas linhas.
-
-```text
-Corrigi o filtro de matrículas.
-Chamado 0012
+```powershell
+node --test relatorio.test.mjs
+cargo test --manifest-path src-tauri/Cargo.toml --lib
+npm.cmd run tauri build -- --no-bundle
 ```
 
-Agora apague a descrição e clique novamente. A mensagem **Descreva o que foi feito.** indica que a validação funcionou.
+O executável fica em `src-tauri\target\release\desktop.exe`. O banco permanece na pasta de dados do usuário quando o executável é atualizado.
 
-Para encerrar, feche a janela. Se o terminal continuar ocupado, pressione Ctrl+C.
-
-## Escolha o que quer aprender
-
-| Quero… | Onde começar |
-|---|---|
-| Entender o que acontece quando clico no botão | [Guia passo a passo](GUIA.md) |
-| Localizar arquivos ou resolver um erro ao iniciar | [Mapa do aplicativo](desktop/README.md) |
-| Preparar o texto do relatório mensal | [Campos do SGD e exemplo](REFERENCIA.md#1-comece-pelo-que-o-sgd-recebe) |
-| Estudar Rust com mais profundidade | [Material de consulta](REFERENCIA.md) |
-
-## Próximas etapas
-
-Vamos adicionar o armazenamento local com SQLite e a revisão mensal por entrega. Depois, vamos avaliar como usar o Dot para importar atividades de dezembro de 2026, revisar os registros e evitar duplicações. Mantenha dados de trabalho, comprovantes e credenciais fora do Git.
+[Mapa dos arquivos](desktop/README.md) · [Guia didático do protótipo](GUIA.md) · [Referência de Rust e SGD](REFERENCIA.md)

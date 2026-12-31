@@ -1,16 +1,16 @@
 # Como se orientar na pasta desktop
 
-[Iniciar o aplicativo](../README.md#abra-o-aplicativo) · [Entender o código](../GUIA.md)
+[Iniciar o aplicativo](../README.md#desenvolvimento) · [Entender o código](../GUIA.md)
 
 ## Onde fazer cada alteração
 
 | Se quiser mudar… | Abra |
 |---|---|
-| O formulário ou os dados fictícios do chamado | [src/App.tsx](src/App.tsx) |
+| O formulário e a navegação | [src/App.tsx](src/App.tsx) |
 | As cores e o espaçamento | [src/App.css](src/App.css) |
 | O título ou o tamanho inicial da janela | [tauri.conf.json](src-tauri/tauri.conf.json) |
 | Os comandos que o React pode chamar | [src-tauri/src/lib.rs](src-tauri/src/lib.rs) |
-| A validação e a montagem do texto | [laboratorio/src/lib.rs](../laboratorio/src/lib.rs) |
+| A montagem do relatório mensal | [relatorio.ts](src/relatorio.ts) |
 
 Os dois arquivos chamados `lib.rs` têm papéis diferentes. O primeiro recebe a chamada da janela. O segundo reúne as regras que também funcionam pelo terminal.
 
