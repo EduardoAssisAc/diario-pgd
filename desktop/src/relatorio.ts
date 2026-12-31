@@ -1,5 +1,9 @@
 export type Ref = Record<string, string>;
 export type Item = {
+  resumo: string;
+  sistema: string;
+  principal: string;
+  lancado: boolean;
   id: number | null;
   data: string;
   entrega: string;
@@ -8,11 +12,9 @@ export type Item = {
   impedimento: string;
 };
 
+import { descricao, externo, formatar } from "./sgd.ts";
 export function referencia(r: Ref) {
-  const [tipo, valor] = Object.entries(r)[0];
-  return tipo === "GitLab"
-    ? valor
-    : (tipo === "Processo" ? "Processo SEI " : "Chamado ") + valor;
+  return formatar(r);
 }
 export function agrupar(lista: Item[], mes: string) {
   const grupos = new Map<string, Item[]>();
@@ -26,7 +28,15 @@ export function agrupar(lista: Item[], mes: string) {
   return Array.from(grupos.values(), (itens) => ({
     entrega: itens[0].entrega,
     texto: itens
-      .map((i) => [i.descricao, ...i.referencias.map(referencia)].join("\n"))
+      .map((i) =>
+        [
+          i.resumo,
+          descricao(i),
+          descricao(i).includes(externo(i)) ? "" : externo(i),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      )
       .join("\n\n"),
     ocorrencias: itens
       .map((i) => i.impedimento)

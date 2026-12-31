@@ -9,6 +9,10 @@ struct Registro {
     #[serde(flatten)]
     item: diario_pgd::Atividade,
     impedimento: String,
+    sistema: String,
+    resumo: String,
+    principal: String,
+    lancado: bool,
 }
 
 type Res<T> = Result<T, String>;
@@ -27,11 +31,20 @@ fn iniciar(db: &Connection) -> Res<()> {
     db.execute_batch("CREATE TABLE IF NOT EXISTS atividades(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         data TEXT NOT NULL CHECK(length(data)=10 AND date(data,'+0 days') IS data),
-        entrega TEXT NOT NULL, descricao TEXT NOT NULL, referencias TEXT NOT NULL, impedimento TEXT NOT NULL);").map_err(erro)
+        entrega TEXT NOT NULL, descricao TEXT NOT NULL, referencias TEXT NOT NULL, impedimento TEXT NOT NULL);").map_err(erro)?;
+    let tx = db.unchecked_transaction().map_err(erro)?;
+    if tx
+        .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+        .map_err(erro)?
+        == 0
+    {
+        tx.execute_batch(include_str!("sgd.sql")).map_err(erro)?;
+    }
+    tx.commit().map_err(erro)
 }
 
 fn ler(db: &Connection) -> Res<Vec<Registro>> {
-    let mut stmt=db.prepare("SELECT id,data,entrega,descricao,referencias,impedimento FROM atividades ORDER BY data DESC,id DESC").map_err(erro)?;
+    let mut stmt=db.prepare("SELECT id,data,entrega,descricao,referencias,impedimento,sistema,resumo,principal,lancado FROM atividades ORDER BY data DESC,id DESC").map_err(erro)?;
     let mut rows = stmt.query([]).map_err(erro)?;
     let mut lista = vec![];
     while let Some(r) = rows.next().map_err(erro)? {
@@ -45,6 +58,10 @@ fn ler(db: &Connection) -> Res<Vec<Registro>> {
                     .map_err(erro)?,
             },
             impedimento: r.get(5).map_err(erro)?,
+            sistema: r.get(6).map_err(erro)?,
+            resumo: r.get(7).map_err(erro)?,
+            principal: r.get(8).map_err(erro)?,
+            lancado: r.get(9).map_err(erro)?,
         });
     }
     Ok(lista)
@@ -54,6 +71,9 @@ fn gravar(db: &Connection, registro: Registro) -> Res<()> {
     diario_pgd::preparar(&a)?;
     if a.entrega.trim().is_empty() {
         return Err("Informe a entrega do plano.".into());
+    }
+    if registro.sistema.trim().is_empty() || registro.resumo.trim().is_empty() {
+        return Err("Informe sistema e resumo.".into());
     }
     use diario_pgd::Referencia::*;
     for r in &a.referencias {
@@ -72,9 +92,9 @@ fn gravar(db: &Connection, registro: Registro) -> Res<()> {
     }
     let refs = serde_json::to_string(&a.referencias).map_err(erro)?;
     let sql = if registro.id.is_some() {
-        "UPDATE atividades SET data=?1,entrega=?2,descricao=?3,referencias=?4,impedimento=?5 WHERE id=?6"
+        "UPDATE atividades SET data=?1,entrega=?2,descricao=?3,referencias=?4,impedimento=?5,sistema=?7,resumo=?8,principal=?9,lancado=?10 WHERE id=?6"
     } else {
-        "INSERT INTO atividades(data,entrega,descricao,referencias,impedimento,id) VALUES(?1,?2,?3,?4,?5,?6)"
+        "INSERT INTO atividades(data,entrega,descricao,referencias,impedimento,id,sistema,resumo,principal,lancado) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)"
     };
     if db
         .execute(
@@ -85,13 +105,31 @@ fn gravar(db: &Connection, registro: Registro) -> Res<()> {
                 a.descricao.trim(),
                 refs,
                 registro.impedimento.trim(),
-                registro.id
+                registro.id,
+                registro.sistema.trim(),
+                registro.resumo.trim(),
+                registro.principal.trim(),
+                registro.lancado
             ],
         )
         .map_err(erro)?
         == 0
     {
         return Err("Atividade não encontrada. Reabra o diário.".into());
+    }
+    Ok(())
+}
+#[tauri::command]
+fn marcar(app: tauri::AppHandle, id: i64, lancado: bool) -> Res<()> {
+    if banco(&app)?
+        .execute(
+            "UPDATE atividades SET lancado=? WHERE id=?",
+            params![lancado, id],
+        )
+        .map_err(erro)?
+        != 1
+    {
+        return Err("Atividade não encontrada.".into());
     }
     Ok(())
 }
@@ -129,7 +167,9 @@ fn backup(app: tauri::AppHandle) -> Res<String> {
 }
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![listar, salvar, excluir, backup])
+        .invoke_handler(tauri::generate_handler![
+            marcar, listar, salvar, excluir, backup
+        ])
         .run(tauri::generate_context!())
         .expect("Falha ao iniciar o Diário PGD");
 }
@@ -138,7 +178,18 @@ pub fn run() {
 mod tests {
     use super::*;
     fn exemplo() -> Registro {
-        serde_json::from_str(r#"{"id":null,"data":"2026-12-31","entrega":" Portal ","descricao":"Corrigi o filtro","referencias":[{"Chamado":"0012"},{"GitLab":"https://gitlab.example.org/p"}],"impedimento":"Aguardando retorno"}"#).unwrap()
+        serde_json::from_str(r#"{"sistema":"Portal","resumo":"Ajuste","principal":"GLPI#0012","lancado":false,"id":null,"data":"2026-12-31","entrega":" Portal ","descricao":"Corrigi o filtro","referencias":[{"Chamado":"0012"},{"GitLab":"https://gitlab.example.org/p"}],"impedimento":"Aguardando retorno"}"#).unwrap()
+    }
+    #[test]
+    fn migracao() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE atividades(id INTEGER PRIMARY KEY,data TEXT,entrega TEXT,descricao TEXT,referencias TEXT,impedimento TEXT);INSERT INTO atividades VALUES(9,'2026-12-01','Portal','Teste','[]','');").unwrap();
+        iniciar(&db).unwrap();
+        iniciar(&db).unwrap();
+        let r = ler(&db).unwrap().remove(0);
+        assert_eq!(r.sistema, "Portal");
+        assert!(!r.lancado);
+        assert_eq!(r.resumo, "Teste");
     }
     #[test]
     fn ciclo() {

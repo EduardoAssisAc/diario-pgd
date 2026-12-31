@@ -2,17 +2,27 @@
 
 Aplicativo local para registrar atividades e preparar o relatório mensal do participante no SGD.
 
-## Como fechar o mês
+## Registro diário
 
-1. Abra **Diário PGD** e escolha o mês pelas setas. Se estiver preenchendo dezembro em janeiro, volte um mês.
-2. Clique em **Nova atividade** e confirme a data. Use o nome da entrega do seu plano individual. Ao digitar, você poderá reaproveitar nomes já cadastrados.
-3. Descreva o que fez e o resultado. Em **Comprovantes**, clique em **Adicionar** para cada chamado, processo SEI ou link do GitLab. Registre impedimentos quando houver e salve.
-4. Para corrigir ou excluir uma atividade, use o lápis ao lado dela. A busca filtra a lista de atividades. O relatório sempre considera o mês inteiro.
-5. Abra **Relatório**. O diário reúne as atividades pelo nome da entrega em ordem de data, ignorando diferenças entre maiúsculas e minúsculas. Nomes escritos de outras formas podem criar grupos separados.
-6. Revise o texto de cada grupo. Se dois registros se referirem à mesma demanda, você pode resumir o texto antes de copiar. **Alterações no relatório são temporárias** e se perdem ao mudar de aba ou mês. Para guardar uma correção, edite o registro na aba Atividades.
-7. No SGD, crie o relatório do período, selecione a entrega correspondente e cole a descrição e os impedimentos nos respectivos campos. Informe manualmente resultado e quantidade conforme o plano. Verifique os comprovantes antes de assinar e enviar.
+1. Selecione o mês e clique em **Nova atividade**. Confira a data e informe o sistema, o resumo e a descrição. Exemplo de resumo — “Portal do Servidor — Correção da exportação de crachás”.
+2. Selecione a entrega do PTI. A sugestão usa palavras do resumo e da descrição. Confira se o trabalho é desenvolvimento, suporte ou manutenção corretiva.
+3. Adicione chamados, processos ou links do GitLab. Escolha uma referência principal ou deixe o campo vazio para usar o primeiro comprovante. Os demais continuam disponíveis nos detalhes.
+4. Revise o aviso de possível duplicata quando duas atividades do mês tiverem descrições iguais ou compartilharem comprovantes. Trabalhos distintos podem ter o mesmo chamado.
 
-O aplicativo não envia dados ao SGD. Os registros não incluem horas, percentuais ou imagens. A importação pelo Dot ainda não está implementada.
+## Lançamento SGD
+
+Abra o diário oficial e selecione **Lançamento SGD** no aplicativo. Selecione o mês, filtre por sistema, entrega ou situação e use as setas ou a lista para escolher a atividade. O contador mede os registros marcados no mês inteiro.
+
+- Use **Editar** para alterar o registro local. Confira a data, o item do plano e a referência principal antes de copiar os campos. Os números dos chamados aparecem como GLPI#12345.
+- No SGD, confira a quantidade, escolha o resultado e, se desejar, preencha as horas. Salve no SGD. Só depois marque **Já registrei no SGD** no aplicativo.
+- A marcação é local, reversível e persiste no banco. Se editar um registro já lançado, revise a alteração também no SGD. Não há sincronização automática.
+- Em **Relatório**, confira o consolidado mensal das três entregas com uma referência principal por atividade. Os ajustes feitos na prévia são temporários. Os filtros da lista não afetam o consolidado.
+
+## Dados e automação
+
+A primeira abertura atualiza bancos antigos, preservando o nome do sistema e deixando a entrega como “A classificar” até a revisão. Faça backup antes de atualizar. Uma marcação feita em uma página HTML separada não é sincronizada.
+
+Para futuras importações pelo Dot, o modelo Item em [relatorio.ts](desktop/src/relatorio.ts) separa sistema, entrega, resumo, descrição, referências, referência principal, impedimento, data e marcação local. A revisão humana continua necessária. Não há envio automático nem importador de agentes nesta versão.
 
 ## Arquivos e backup
 

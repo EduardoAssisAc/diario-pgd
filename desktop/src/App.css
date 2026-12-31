@@ -310,3 +310,93 @@ footer {
     padding-top: 14px;
   }
 }
+.filtros {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr auto;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.progresso {
+  padding: 6px 0 12px;
+}
+progress {
+  accent-color: var(--verde);
+  width: 52%;
+  height: 13px;
+}
+.passos select {
+  flex: 1;
+}
+.copiavel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-top: var(--borda);
+  padding: 10px 0;
+}
+.copiavel > div {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.copiavel small,
+.conteudo small {
+  color: #526761;
+  font-weight: 600;
+}
+.marcado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.marcado input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--verde);
+}
+summary {
+  cursor: pointer;
+  color: var(--verde);
+  margin-top: 8px;
+}
+.lancamento {
+  padding: 16px 24px;
+}
+.lancamento .linha {
+  margin-bottom: 8px;
+}
+.lancamento button {
+  flex: none;
+}
+select {
+  text-overflow: ellipsis;
+}
+@media (max-width: 760px) {
+  .filtros {
+    grid-template-columns: 1fr 1fr;
+  }
+  .passos {
+    flex-wrap: wrap;
+  }
+  .passos select {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .copiavel {
+    flex-wrap: wrap;
+  }
+  .barra nav {
+    gap: 2px;
+  }
+  .barra nav button {
+    padding: 9px 6px;
+    font-size: 14px;
+  }
+  .progresso {
+    flex-wrap: wrap;
+  }
+  .progresso progress {
+    width: 100%;
+  }
+}

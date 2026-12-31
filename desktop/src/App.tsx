@@ -1,3 +1,5 @@
+import Lancamento from "./Lancamento";
+import { pti, sugerir, duplicada, formatar, externo } from "./sgd";
 import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -27,6 +29,10 @@ function hoje() {
 function vazio(mes: string): Item {
   return {
     id: null,
+    resumo: "",
+    sistema: "",
+    principal: "",
+    lancado: false,
     data: hoje().startsWith(mes) ? hoje() : mes + "-01",
     entrega: "",
     descricao: "",
@@ -71,7 +77,34 @@ function Campo({ nome, texto }: { nome: string; texto: string }) {
 export default function App() {
   const [lista, setLista] = useState<Item[]>([]);
   const [mes, setMes] = useState(hoje().slice(0, 7));
-  const [relatorio, tab] = useState(false);
+  const [aba, tab] = useState("lista");
+  const relatorio = aba === "relatorio";
+  const [sistema, filtrarSistema] = useState("");
+  const [entrega, filtrarEntrega] = useState("");
+  const [situacao, filtrarSituacao] = useState("");
+  function limpar() {
+    filtrarSistema("");
+    filtrarEntrega("");
+    filtrarSituacao("");
+    buscar("");
+  }
+  async function marcar(i: Item) {
+    if (travado.current) return;
+    travado.current = true;
+    aguarde(true);
+    status("");
+    try {
+      await invoke("marcar", { id: i.id, lancado: !i.lancado });
+      setLista((atual) =>
+        atual.map((r) => (r.id === i.id ? { ...r, lancado: !i.lancado } : r)),
+      );
+    } catch (e) {
+      status(String(e));
+    } finally {
+      aguarde(false);
+      travado.current = false;
+    }
+  }
   const [busca, buscar] = useState("");
   const [item, editar] = useState<Item | null>(null);
   const [apagar, confirmar] = useState(false);
@@ -101,7 +134,15 @@ export default function App() {
     modal.current?.showModal();
   }
   function mudar(p: Partial<Item>) {
-    if (item) editar({ ...item, ...p });
+    if (item) {
+      if (
+        p.referencias &&
+        item.referencias.some((r) => formatar(r) === item.principal) &&
+        !p.referencias.some((r) => formatar(r) === item.principal)
+      )
+        p.principal = "";
+      editar({ ...item, ...p });
+    }
   }
   async function executar(acao: "salvar" | "excluir" | "backup") {
     if (travado.current) return;
@@ -126,12 +167,17 @@ export default function App() {
           },
         });
         setMes(item.data.slice(0, 7));
-        buscar("");
-        tab(false);
+        if (aba !== "sgd") {
+          limpar();
+          tab("lista");
+        }
       } else await invoke("excluir", { id: item.id });
       fechar();
-      pronto(false);
-      await carregar();
+
+      await carregar().catch((e) => {
+        pronto(false);
+        throw e;
+      });
       status(acao === "salvar" ? "Atividade salva." : "Atividade excluída.");
     } catch (e) {
       status(String(e));
@@ -146,18 +192,31 @@ export default function App() {
     setMes(
       String(d.getFullYear()) + "-" + String(d.getMonth() + 1).padStart(2, "0"),
     );
-    buscar("");
+    limpar();
     status("");
   }
   const doMes = lista.filter((i) => i.data.startsWith(mes));
-  const visiveis = doMes.filter((i) =>
-    [i.entrega, i.descricao, i.impedimento, ...i.referencias.map(referencia)]
-      .join(" ")
-      .toLowerCase()
-      .includes(busca.trim().toLowerCase()),
+  const visiveis = doMes.filter(
+    (i) =>
+      (!entrega || i.entrega === entrega) &&
+      (!sistema || i.sistema === sistema) &&
+      (!situacao || i.lancado === (situacao === "feito")) &&
+      [
+        i.sistema,
+        i.resumo,
+        i.principal,
+        i.entrega,
+        i.descricao,
+        i.impedimento,
+        ...i.referencias.map(referencia),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(busca.trim().toLowerCase()),
   );
   const grupos = agrupar(doMes, mes);
-  const nomes = Array.from(new Set(lista.map((i) => i.entrega)));
+  const nomes = Array.from(new Set(lista.map((i) => i.sistema))).sort();
+  const repetido = item ? duplicada(item, lista) : null;
   return (
     <>
       <header>
@@ -166,10 +225,13 @@ export default function App() {
             <BookOpen /> Diário PGD
           </strong>
           <nav>
-            <button aria-pressed={!relatorio} onClick={() => tab(false)}>
+            <button aria-pressed={aba === "lista"} onClick={() => tab("lista")}>
               Atividades
             </button>
-            <button aria-pressed={relatorio} onClick={() => tab(true)}>
+            <button aria-pressed={aba === "sgd"} onClick={() => tab("sgd")}>
+              Lançamento SGD
+            </button>
+            <button aria-pressed={relatorio} onClick={() => tab("relatorio")}>
               Relatório
             </button>
           </nav>
@@ -210,7 +272,13 @@ export default function App() {
         {!item && estado && <p role="status">{estado}</p>}
         <div className="linha titulo">
           <div>
-            <h1>{relatorio ? "Relatório para o SGD" : "Atividades do mês"}</h1>
+            <h1>
+              {relatorio
+                ? "Relatório para o SGD"
+                : aba === "sgd"
+                  ? "Lançamento no SGD"
+                  : "Atividades do mês"}
+            </h1>
             <p>
               {doMes.length} {doMes.length === 1 ? "registro" : "registros"} ·{" "}
               {grupos.length} {grupos.length === 1 ? "entrega" : "entregas"} do
@@ -229,6 +297,42 @@ export default function App() {
             </div>
           )}
         </div>
+        {!relatorio && (
+          <div className="filtros">
+            <select
+              aria-label="Sistema"
+              value={sistema}
+              onChange={(e) => filtrarSistema(e.target.value)}
+            >
+              <option value="">Todos os sistemas</option>
+              {nomes.map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Entrega"
+              value={entrega}
+              onChange={(e) => filtrarEntrega(e.target.value)}
+            >
+              <option value="">Todas as entregas</option>
+              {[...new Set([...pti, ...doMes.map((i) => i.entrega)])].map(
+                (n) => (
+                  <option key={n}>{n}</option>
+                ),
+              )}
+            </select>
+            <select
+              aria-label="Situação"
+              value={situacao}
+              onChange={(e) => filtrarSituacao(e.target.value)}
+            >
+              <option value="">Todos os registros</option>
+              <option value="pendente">Pendentes</option>
+              <option value="feito">Lançados</option>
+            </select>
+            <button onClick={limpar}>Limpar</button>
+          </div>
+        )}
         {!carregado ? (
           <p>
             {estado
@@ -248,6 +352,16 @@ export default function App() {
               Registrar primeira atividade
             </button>
           </section>
+        ) : aba === "sgd" ? (
+          <Lancamento
+            key={mes}
+            itens={visiveis}
+            total={doMes.length}
+            feitos={doMes.filter((i) => i.lancado).length}
+            abrir={abrir}
+            marcar={marcar}
+            ocupado={ocupado}
+          />
         ) : relatorio ? (
           <>
             <p className="nota">
@@ -279,15 +393,23 @@ export default function App() {
                 {i.data.slice(8)}/{i.data.slice(5, 7)}
               </time>
               <div className="conteudo">
-                <h2>{i.entrega}</h2>
+                <small>
+                  {i.lancado ? "✓ Lançado" : "Pendente"} · {i.entrega}
+                </small>
+                <h2>{i.resumo}</h2>
                 <div>{i.descricao}</div>
                 {i.impedimento && <p>Impedimento · {i.impedimento}</p>}
-                {i.referencias.map((r, j) => (
-                  <span className="ref" key={j}>
-                    <Paperclip />
-                    {referencia(r)}
-                  </span>
-                ))}
+                {i.referencias.length > 0 && (
+                  <details>
+                    <summary>{i.referencias.length} comprovante(s)</summary>
+                    {i.referencias.map((r, j) => (
+                      <span className="ref" key={j}>
+                        <Paperclip />
+                        {referencia(r)}
+                      </span>
+                    ))}
+                  </details>
+                )}
               </div>
               <button
                 aria-label="Editar atividade"
@@ -349,21 +471,61 @@ export default function App() {
                     />
                   </label>
                   <label>
-                    Entrega do plano
+                    Sistema
                     <input
-                      list="entregas"
                       required
-                      placeholder="Ex. Manutenção de sistemas"
-                      value={item.entrega}
-                      onChange={(e) => mudar({ entrega: e.target.value })}
+                      list="sistemas"
+                      value={item.sistema}
+                      onChange={(e) => mudar({ sistema: e.target.value })}
                     />
                   </label>
                 </div>
-                <datalist id="entregas">
+                <datalist id="sistemas">
                   {nomes.map((n) => (
-                    <option value={n} key={n} />
+                    <option key={n} value={n} />
                   ))}
                 </datalist>
+                <label>
+                  Resumo
+                  <input
+                    required
+                    value={item.resumo}
+                    onChange={(e) => mudar({ resumo: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Entrega do PTI
+                  <select
+                    required
+                    value={item.entrega === "A classificar" ? "" : item.entrega}
+                    onChange={(e) => mudar({ entrega: e.target.value })}
+                  >
+                    <option value="">Selecione a entrega</option>
+                    {pti.map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+                {(item.resumo || item.descricao) &&
+                  item.entrega !==
+                    sugerir(item.resumo + " " + item.descricao) && (
+                    <button
+                      className="link"
+                      type="button"
+                      onClick={() =>
+                        mudar({
+                          entrega: sugerir(item.resumo + " " + item.descricao),
+                        })
+                      }
+                    >
+                      Usar sugestão ·{" "}
+                      {
+                        sugerir(item.resumo + " " + item.descricao).split(
+                          " ",
+                        )[0]
+                      }
+                    </button>
+                  )}
                 <label>
                   O que você fez?
                   <textarea
@@ -437,6 +599,39 @@ export default function App() {
                     </div>
                   );
                 })}
+                <label>
+                  Referência externa principal
+                  <input
+                    list="provas"
+                    value={item.principal}
+                    placeholder={externo(item) || "Link, GLPI# ou processo SEI"}
+                    onChange={(e) => mudar({ principal: e.target.value })}
+                  />
+                </label>
+                <datalist id="provas">
+                  {item.referencias.map((r, j) => (
+                    <option key={j} value={formatar(r)} />
+                  ))}
+                </datalist>
+                {item.referencias.length > 1 && (
+                  <select
+                    aria-label="Escolher comprovante principal"
+                    value=""
+                    onChange={(e) => mudar({ principal: e.target.value })}
+                  >
+                    <option value="">Escolher entre os comprovantes</option>
+                    {item.referencias.map((r, j) => (
+                      <option key={j}>{formatar(r)}</option>
+                    ))}
+                  </select>
+                )}
+                {repetido && (
+                  <p className="nota">
+                    Possível duplicata por descrição ou comprovante
+                    compartilhado com {repetido.resumo} ({repetido.data}).
+                    Confira antes de salvar.
+                  </p>
+                )}
                 <label>
                   Impedimentos (opcional)
                   <textarea
