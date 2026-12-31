@@ -24,7 +24,11 @@ function Linha({ nome, valor }: { nome: string; valor: string }) {
         <div ref={campo}>{valor || "Sem referência cadastrada"}</div>
       </div>
       {valor && (
-        <button className="link" onClick={copiar} aria-label={"Copiar " + nome}>
+        <button
+          className="ufac-btn ufac-btn--ghost ufac-btn--sm"
+          onClick={copiar}
+          aria-label={"Copiar " + nome}
+        >
           <Copy />
           {rotulo}
         </button>
@@ -68,11 +72,16 @@ export default function Lancamento({
       ) : (
         <>
           <div className="linha passos">
-            <button disabled={!pos} onClick={() => set(lista[pos - 1].id)}>
+            <button
+              className="ufac-btn ufac-btn--secondary"
+              disabled={!pos}
+              onClick={() => set(lista[pos - 1].id)}
+            >
               <ChevronLeft />
               Anterior
             </button>
             <select
+              className="ufac-input"
               aria-label="Escolher atividade"
               value={i.id!}
               onChange={(e) => set(Number(e.target.value))}
@@ -86,6 +95,7 @@ export default function Lancamento({
               ))}
             </select>
             <button
+              className="ufac-btn ufac-btn--secondary"
               disabled={pos === lista.length - 1}
               onClick={() => set(lista[pos + 1].id)}
             >
@@ -93,10 +103,14 @@ export default function Lancamento({
               <ChevronRight />
             </button>
           </div>
-          <section key={i.id} className="lancamento">
+          <section key={i.id} className="ufac-panel lancamento">
             <div className="linha">
               <h2>{i.sistema}</h2>
-              <button disabled={ocupado} onClick={() => abrir(i)}>
+              <button
+                className="ufac-btn ufac-btn--secondary"
+                disabled={ocupado}
+                onClick={() => abrir(i)}
+              >
                 <Pencil />
                 Editar
               </button>

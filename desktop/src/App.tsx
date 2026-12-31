@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   BookOpen,
+  Menu,
+  ClipboardCheck,
   Plus,
   ChevronLeft,
   ChevronRight,
@@ -18,6 +20,9 @@ import {
   CalendarDays,
 } from "lucide-react";
 import { agrupar, referencia, type Item } from "./relatorio";
+import logo from "./ufac/estruturas/aplicacao/ufac-logo-branca.svg";
+import simbolo from "./ufac/estruturas/aplicacao/ufac-simbolo.svg";
+import { initLayout } from "./ufac/estruturas/aplicacao/aplicacao.js";
 import "./App.css";
 
 function hoje() {
@@ -58,12 +63,16 @@ function Campo({ nome, texto }: { nome: string; texto: string }) {
     <div className="campo">
       <div className="linha">
         <b>{nome}</b>
-        <button className="link" onClick={copiar}>
+        <button
+          className="ufac-btn ufac-btn--ghost ufac-btn--sm"
+          onClick={copiar}
+        >
           <Copy />
           {aviso || "Copiar"}
         </button>
       </div>
       <textarea
+        className="ufac-input"
         aria-label={nome}
         ref={caixa}
         rows={Math.min(14, 2 + valor.split("\n").length)}
@@ -216,213 +225,334 @@ export default function App() {
   );
   const grupos = agrupar(doMes, mes);
   const nomes = Array.from(new Set(lista.map((i) => i.sistema))).sort();
+  const layout = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = layout.current;
+    if (root && !root.dataset.initialized) {
+      initLayout(root);
+      root.dataset.initialized = "true";
+    }
+  }, []);
+  const feitos = doMes.filter((i) => i.lancado).length;
+  const qtdProvas = item?.referencias.length ?? 0;
+  useEffect(() => {
+    if (qtdProvas && item?.referencias[qtdProvas - 1]?.Chamado === "") {
+      modal.current
+        ?.querySelector<HTMLInputElement>(".prova:last-child input")
+        ?.focus();
+    }
+  }, [qtdProvas]);
   const repetido = item ? duplicada(item, lista) : null;
   return (
     <>
-      <header>
-        <div className="barra">
-          <strong>
-            <BookOpen /> Diário PGD
-          </strong>
-          <nav>
-            <button aria-pressed={aba === "lista"} onClick={() => tab("lista")}>
-              Atividades
-            </button>
-            <button aria-pressed={aba === "sgd"} onClick={() => tab("sgd")}>
-              Lançamento SGD
-            </button>
-            <button aria-pressed={relatorio} onClick={() => tab("relatorio")}>
-              Relatório
+      <div ref={layout} className="ufac-layout">
+        <aside className="ufac-sidebar" id="menu">
+          <div className="ufac-sidebar__brand">
+            <img className="ufac-sidebar__logo" src={logo} alt="UFAC" />
+            <img className="ufac-sidebar__symbol" src={simbolo} alt="UFAC" />
+            <button
+              className="ufac-sidebar__collapse"
+              aria-label="Recolher menu"
+            />
+          </div>
+          <div className="ufac-sidebar__system">
+            Diário PGD<small>Programa de Gestão e Desempenho</small>
+          </div>
+          <nav className="ufac-sidebar__nav" aria-label="Navegação principal">
+            {(
+              [
+                ["lista", "Atividades", BookOpen],
+                ["sgd", "Lançamento SGD", ClipboardCheck],
+                ["relatorio", "Relatório", FileText],
+              ] as const
+            ).map(([id, titulo, Icon]) => (
+              <a
+                key={id}
+                href={"#" + id}
+                aria-current={aba === id ? "page" : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  tab(id);
+                  window.scrollTo(0, 0);
+                }}
+              >
+                <Icon className="ufac-icon" />
+                <span>{titulo}</span>
+              </a>
+            ))}
+          </nav>
+          <nav
+            className="ufac-sidebar__nav ufac-sidebar__nav--footer"
+            aria-label="Dados locais"
+          >
+            <button
+              disabled={!carregado || ocupado}
+              onClick={() => executar("backup")}
+            >
+              <DatabaseBackup className="ufac-icon" />
+              <span>Backup</span>
             </button>
           </nav>
-          <button
-            disabled={!carregado || ocupado}
-            onClick={() => executar("backup")}
-          >
-            <DatabaseBackup />
-            Backup
-          </button>
-        </div>
-      </header>
-      <main>
-        <div className="linha topo">
-          <div className="mes">
-            <button aria-label="Mês anterior" onClick={() => navegar(-1)}>
-              <ChevronLeft />
-            </button>
-            <span>
-              {new Date(mes + "-01T12:00:00").toLocaleDateString("pt-BR", {
-                month: "long",
-                year: "numeric",
-              })}
-            </span>
-            <button aria-label="Próximo mês" onClick={() => navegar(1)}>
-              <ChevronRight />
-            </button>
-          </div>
-          <button
-            className="primario"
-            disabled={!carregado || ocupado}
-            onClick={() => abrir(vazio(mes))}
-          >
-            <Plus />
-            Nova atividade
-          </button>
-        </div>
-        {!item && estado && <p role="status">{estado}</p>}
-        <div className="linha titulo">
-          <div>
-            <h1>
-              {relatorio
-                ? "Relatório para o SGD"
-                : aba === "sgd"
-                  ? "Lançamento no SGD"
-                  : "Atividades do mês"}
-            </h1>
-            <p>
-              {doMes.length} {doMes.length === 1 ? "registro" : "registros"} ·{" "}
-              {grupos.length} {grupos.length === 1 ? "entrega" : "entregas"} do
-              plano
-            </p>
-          </div>
-          {!relatorio && (
-            <div className="busca">
-              <Search />
-              <input
-                aria-label="Pesquisar"
-                placeholder="Buscar atividade ou comprovante"
-                value={busca}
-                onChange={(e) => buscar(e.target.value)}
-              />
-            </div>
-          )}
-        </div>
-        {!relatorio && (
-          <div className="filtros">
-            <select
-              aria-label="Sistema"
-              value={sistema}
-              onChange={(e) => filtrarSistema(e.target.value)}
+        </aside>
+        <div className="ufac-page">
+          <header className="ufac-header ufac-header--brand ufac-header--mobile">
+            <button
+              className="ufac-sidebar__toggle"
+              aria-label="Abrir menu"
+              aria-controls="menu"
+              aria-expanded="false"
             >
-              <option value="">Todos os sistemas</option>
-              {nomes.map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Entrega"
-              value={entrega}
-              onChange={(e) => filtrarEntrega(e.target.value)}
-            >
-              <option value="">Todas as entregas</option>
-              {[...new Set([...pti, ...doMes.map((i) => i.entrega)])].map(
-                (n) => (
-                  <option key={n}>{n}</option>
-                ),
-              )}
-            </select>
-            <select
-              aria-label="Situação"
-              value={situacao}
-              onChange={(e) => filtrarSituacao(e.target.value)}
-            >
-              <option value="">Todos os registros</option>
-              <option value="pendente">Pendentes</option>
-              <option value="feito">Lançados</option>
-            </select>
-            <button onClick={limpar}>Limpar</button>
-          </div>
-        )}
-        {!carregado ? (
-          <p>
-            {estado
-              ? "Não foi possível ler os registros. Reabra o aplicativo."
-              : "Carregando…"}
-          </p>
-        ) : doMes.length === 0 ? (
-          <section className="vazio">
-            <CalendarDays />
-            <h2>Nenhuma atividade neste mês</h2>
-            <p>
-              Use o nome da entrega do seu plano para reunir as atividades no
-              relatório.
-            </p>
-            <button className="link" onClick={() => abrir(vazio(mes))}>
-              <Plus />
-              Registrar primeira atividade
+              <Menu />
             </button>
-          </section>
-        ) : aba === "sgd" ? (
-          <Lancamento
-            key={mes}
-            itens={visiveis}
-            total={doMes.length}
-            feitos={doMes.filter((i) => i.lancado).length}
-            abrir={abrir}
-            marcar={marcar}
-            ocupado={ocupado}
-          />
-        ) : relatorio ? (
-          <>
-            <p className="nota">
-              Revise e copie cada campo para o SGD. Ajustes aqui são
-              temporários. Preencha resultado e quantidade no SGD.
-            </p>
-            {grupos.map((g) => (
-              <section key={JSON.stringify([mes, g])}>
-                <h2>
-                  <FileText />
-                  {g.entrega}
-                </h2>
-                <Campo nome="Descrição da entrega realizada" texto={g.texto} />
-                {g.ocorrencias && (
-                  <Campo nome="Impedimentos" texto={g.ocorrencias} />
-                )}
-              </section>
-            ))}
-          </>
-        ) : visiveis.length === 0 ? (
-          <p>
-            Nenhum registro encontrado.{" "}
-            <button onClick={() => buscar("")}>Limpar busca</button>
-          </p>
-        ) : (
-          visiveis.map((i) => (
-            <section key={i.id} className="registro">
-              <time>
-                {i.data.slice(8)}/{i.data.slice(5, 7)}
-              </time>
-              <div className="conteudo">
-                <small>
-                  {i.lancado ? "✓ Lançado" : "Pendente"} · {i.entrega}
-                </small>
-                <h2>{i.resumo}</h2>
-                <div>{i.descricao}</div>
-                {i.impedimento && <p>Impedimento · {i.impedimento}</p>}
-                {i.referencias.length > 0 && (
-                  <details>
-                    <summary>{i.referencias.length} comprovante(s)</summary>
-                    {i.referencias.map((r, j) => (
-                      <span className="ref" key={j}>
-                        <Paperclip />
-                        {referencia(r)}
-                      </span>
-                    ))}
-                  </details>
-                )}
+            <strong>Diário PGD</strong>
+          </header>
+          <main className="ufac-main">
+            <div className="ufac-page-heading">
+              <h1>
+                {relatorio
+                  ? "Relatório para o SGD"
+                  : aba === "sgd"
+                    ? "Lançamento no SGD"
+                    : "Atividades do mês"}
+              </h1>
+              <div className="ufac-page-heading__actions">
+                {" "}
+                <div className="mes">
+                  <button
+                    className="ufac-btn ufac-btn--ghost ufac-btn--icon"
+                    aria-label="Mês anterior"
+                    onClick={() => navegar(-1)}
+                  >
+                    <ChevronLeft />
+                  </button>
+                  <span>
+                    {new Date(mes + "-01T12:00:00").toLocaleDateString(
+                      "pt-BR",
+                      {
+                        month: "long",
+                        year: "numeric",
+                      },
+                    )}
+                  </span>
+                  <button
+                    className="ufac-btn ufac-btn--ghost ufac-btn--icon"
+                    aria-label="Próximo mês"
+                    onClick={() => navegar(1)}
+                  >
+                    <ChevronRight />
+                  </button>
+                </div>
+                <button
+                  className="ufac-btn ufac-btn--primary"
+                  disabled={!carregado || ocupado}
+                  onClick={() => abrir(vazio(mes))}
+                >
+                  <Plus />
+                  Nova atividade
+                </button>
               </div>
-              <button
-                aria-label="Editar atividade"
-                title="Editar atividade"
-                onClick={() => abrir(i)}
-              >
-                <Pencil />
-              </button>
-            </section>
-          ))
-        )}
-      </main>
+            </div>
+            {!item && estado && <p role="status">{estado}</p>}
+            {aba === "lista" && carregado && (
+              <div className="ufac-metrics">
+                <div className="ufac-metric ufac-metric--brand">
+                  <span className="ufac-metric__label">Atividades no mês</span>
+                  <span className="ufac-metric__value">{doMes.length}</span>
+                </div>
+                <div className="ufac-metric ufac-metric--tint">
+                  <span className="ufac-metric__label">Lançadas no SGD</span>
+                  <span className="ufac-metric__value">{feitos}</span>
+                </div>
+                <div className="ufac-metric">
+                  <span className="ufac-metric__label">
+                    Pendentes de lançamento
+                  </span>
+                  <span className="ufac-metric__value">
+                    {doMes.length - feitos}
+                  </span>
+                </div>
+              </div>
+            )}
+            {!relatorio && (
+              <div className="busca">
+                <Search />
+                <input
+                  className="ufac-input"
+                  aria-label="Pesquisar"
+                  placeholder="Buscar atividade ou comprovante"
+                  value={busca}
+                  onChange={(e) => buscar(e.target.value)}
+                />
+              </div>
+            )}
+            {!relatorio && (
+              <div className="filtros">
+                <select
+                  className="ufac-input"
+                  aria-label="Sistema"
+                  value={sistema}
+                  onChange={(e) => filtrarSistema(e.target.value)}
+                >
+                  <option value="">Todos os sistemas</option>
+                  {nomes.map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+                <select
+                  className="ufac-input"
+                  aria-label="Entrega"
+                  value={entrega}
+                  onChange={(e) => filtrarEntrega(e.target.value)}
+                >
+                  <option value="">Todas as entregas</option>
+                  {[...new Set([...pti, ...doMes.map((i) => i.entrega)])].map(
+                    (n) => (
+                      <option key={n}>{n}</option>
+                    ),
+                  )}
+                </select>
+                <select
+                  className="ufac-input"
+                  aria-label="Situação"
+                  value={situacao}
+                  onChange={(e) => filtrarSituacao(e.target.value)}
+                >
+                  <option value="">Todos os registros</option>
+                  <option value="pendente">Pendentes</option>
+                  <option value="feito">Lançados</option>
+                </select>
+                <button
+                  className="ufac-btn ufac-btn--secondary"
+                  onClick={limpar}
+                >
+                  Limpar
+                </button>
+              </div>
+            )}
+            {!carregado ? (
+              <p>
+                {estado
+                  ? "Não foi possível ler os registros. Reabra o aplicativo."
+                  : "Carregando…"}
+              </p>
+            ) : doMes.length === 0 ? (
+              <section className="ufac-panel vazio">
+                <CalendarDays />
+                <h2>Nenhuma atividade neste mês</h2>
+                <p>
+                  Use o nome da entrega do seu plano para reunir as atividades
+                  no relatório.
+                </p>
+                <button
+                  className="ufac-btn ufac-btn--ghost ufac-btn--sm"
+                  onClick={() => abrir(vazio(mes))}
+                >
+                  <Plus />
+                  Registrar primeira atividade
+                </button>
+              </section>
+            ) : aba === "sgd" ? (
+              <Lancamento
+                key={mes}
+                itens={visiveis}
+                total={doMes.length}
+                feitos={doMes.filter((i) => i.lancado).length}
+                abrir={abrir}
+                marcar={marcar}
+                ocupado={ocupado}
+              />
+            ) : relatorio ? (
+              <>
+                <p className="nota">
+                  Revise e copie cada campo para o SGD. Ajustes aqui são
+                  temporários. Preencha resultado e quantidade no SGD.
+                </p>
+                {grupos.map((g) => (
+                  <section
+                    className="ufac-panel relatorio"
+                    key={JSON.stringify([mes, g])}
+                  >
+                    <h2>
+                      <FileText />
+                      {g.entrega}
+                    </h2>
+                    <Campo
+                      nome="Descrição da entrega realizada"
+                      texto={g.texto}
+                    />
+                    {g.ocorrencias && (
+                      <Campo nome="Impedimentos" texto={g.ocorrencias} />
+                    )}
+                  </section>
+                ))}
+              </>
+            ) : visiveis.length === 0 ? (
+              <p>
+                Nenhum registro encontrado.{" "}
+                <button
+                  className="ufac-btn ufac-btn--secondary"
+                  onClick={() => buscar("")}
+                >
+                  Limpar busca
+                </button>
+              </p>
+            ) : (
+              visiveis.map((i) => (
+                <section key={i.id} className="ufac-panel registro">
+                  <time className="ufac-num">
+                    {i.data.slice(8)}/{i.data.slice(5, 7)}
+                  </time>
+                  <div className="conteudo">
+                    <div className="metadados">
+                      <span
+                        className={
+                          "ufac-badge ufac-badge--" +
+                          (i.lancado ? "success" : "warning")
+                        }
+                      >
+                        {i.lancado ? "Lançado" : "Pendente"}
+                      </span>
+                      <small>{i.entrega}</small>
+                    </div>
+                    <h2>{i.resumo}</h2>
+                    <div>{i.descricao}</div>
+                    {i.impedimento && <p>Impedimento · {i.impedimento}</p>}
+                    {i.referencias.length > 0 && (
+                      <details>
+                        <summary>
+                          {i.referencias.length}{" "}
+                          {i.referencias.length === 1
+                            ? "comprovante"
+                            : "comprovantes"}
+                        </summary>
+                        {i.referencias.map((r, j) => (
+                          <span className="ref" key={j}>
+                            <Paperclip />
+                            {referencia(r)}
+                          </span>
+                        ))}
+                      </details>
+                    )}
+                  </div>
+                  <button
+                    className="ufac-btn ufac-btn--ghost ufac-btn--icon"
+                    aria-label="Editar atividade"
+                    title="Editar atividade"
+                    onClick={() => abrir(i)}
+                  >
+                    <Pencil />
+                  </button>
+                </section>
+              ))
+            )}
+          </main>
+        </div>
+      </div>
       <dialog
+        className={
+          apagar ? "ufac-modal ufac-modal--sm" : "ufac-modal ufac-modal--lg"
+        }
+        aria-labelledby="form-title"
         ref={modal}
         onCancel={(e) => {
           e.preventDefault();
@@ -431,13 +561,14 @@ export default function App() {
       >
         {item && (
           <form
+            className="editor"
             onSubmit={(e) => {
               e.preventDefault();
               executar(apagar ? "excluir" : "salvar");
             }}
           >
             <div className="linha">
-              <h2>
+              <h2 id="form-title">
                 {apagar
                   ? "Excluir atividade?"
                   : item.id
@@ -445,6 +576,7 @@ export default function App() {
                     : "Nova atividade"}
               </h2>
               <button
+                className="ufac-btn ufac-btn--ghost ufac-btn--icon"
                 disabled={ocupado}
                 type="button"
                 aria-label="Fechar"
@@ -461,18 +593,20 @@ export default function App() {
             ) : (
               <>
                 <div className="dupla">
-                  <label>
+                  <label className="ufac-field">
                     Data
                     <input
+                      className="ufac-input"
                       type="date"
                       required
                       value={item.data}
                       onChange={(e) => mudar({ data: e.target.value })}
                     />
                   </label>
-                  <label>
+                  <label className="ufac-field">
                     Sistema
                     <input
+                      className="ufac-input"
                       required
                       list="sistemas"
                       value={item.sistema}
@@ -485,17 +619,19 @@ export default function App() {
                     <option key={n} value={n} />
                   ))}
                 </datalist>
-                <label>
+                <label className="ufac-field">
                   Resumo
                   <input
+                    className="ufac-input"
                     required
                     value={item.resumo}
                     onChange={(e) => mudar({ resumo: e.target.value })}
                   />
                 </label>
-                <label>
+                <label className="ufac-field">
                   Entrega do PTI
                   <select
+                    className="ufac-input"
                     required
                     value={item.entrega === "A classificar" ? "" : item.entrega}
                     onChange={(e) => mudar({ entrega: e.target.value })}
@@ -510,7 +646,7 @@ export default function App() {
                   item.entrega !==
                     sugerir(item.resumo + " " + item.descricao) && (
                     <button
-                      className="link"
+                      className="ufac-btn ufac-btn--ghost ufac-btn--sm"
                       type="button"
                       onClick={() =>
                         mudar({
@@ -526,9 +662,10 @@ export default function App() {
                       }
                     </button>
                   )}
-                <label>
+                <label className="ufac-field">
                   O que você fez?
                   <textarea
+                    className="ufac-input"
                     required
                     rows={3}
                     placeholder="Descreva a ação e o resultado."
@@ -537,9 +674,9 @@ export default function App() {
                   />
                 </label>
                 <div className="linha">
-                  <b>Comprovantes</b>
+                  <b>Comprovantes ({item.referencias.length})</b>
                   <button
-                    className="link"
+                    className="ufac-btn ufac-btn--ghost ufac-btn--sm"
                     type="button"
                     onClick={() =>
                       mudar({
@@ -551,57 +688,63 @@ export default function App() {
                     Adicionar
                   </button>
                 </div>
-                {item.referencias.map((r, j) => {
-                  const [tipo, valor] = Object.entries(r)[0];
-                  function atualizar(k: string, v: string) {
-                    mudar({
-                      referencias: item!.referencias.map((a, n) =>
-                        n === j ? { [k]: v } : a,
-                      ),
-                    });
-                  }
-                  return (
-                    <div className="linha prova" key={j}>
-                      <select
-                        aria-label="Tipo de comprovante"
-                        value={tipo}
-                        onChange={(e) => atualizar(e.target.value, valor)}
-                      >
-                        <option>Chamado</option>
-                        <option value="Processo">Processo SEI</option>
-                        <option>GitLab</option>
-                      </select>
-                      <input
-                        aria-label="Comprovante"
-                        required
-                        type={tipo === "GitLab" ? "url" : "text"}
-                        placeholder={
-                          tipo === "GitLab"
-                            ? "https://…"
-                            : "Número ou referência"
-                        }
-                        value={valor}
-                        onChange={(e) => atualizar(tipo, e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        aria-label="Remover comprovante"
-                        onClick={() =>
-                          mudar({
-                            referencias: item.referencias.filter(
-                              (_, n) => n !== j,
-                            ),
-                          })
-                        }
-                      >
-                        <X />
-                      </button>
-                    </div>
-                  );
-                })}
-                <label>
+                <div className="comprovantes">
+                  {item.referencias.map((r, j) => {
+                    const [tipo, valor] = Object.entries(r)[0];
+                    function atualizar(k: string, v: string) {
+                      mudar({
+                        referencias: item!.referencias.map((a, n) =>
+                          n === j ? { [k]: v } : a,
+                        ),
+                      });
+                    }
+                    return (
+                      <div className="linha prova" key={j}>
+                        <select
+                          className="ufac-input"
+                          aria-label="Tipo de comprovante"
+                          value={tipo}
+                          onChange={(e) => atualizar(e.target.value, valor)}
+                        >
+                          <option>Chamado</option>
+                          <option value="Processo">Processo SEI</option>
+                          <option>GitLab</option>
+                        </select>
+                        <input
+                          className="ufac-input"
+                          aria-label="Comprovante"
+                          required
+                          type={tipo === "GitLab" ? "url" : "text"}
+                          placeholder={
+                            tipo === "GitLab"
+                              ? "https://…"
+                              : "Número ou referência"
+                          }
+                          value={valor}
+                          onChange={(e) => atualizar(tipo, e.target.value)}
+                        />
+                        <button
+                          className="ufac-btn ufac-btn--ghost ufac-btn--icon"
+                          type="button"
+                          aria-label="Remover comprovante"
+                          onClick={() =>
+                            mudar({
+                              referencias: item.referencias.filter(
+                                (_, n) => n !== j,
+                              ),
+                            })
+                          }
+                        >
+                          <X />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <label className="ufac-field">
                   Referência externa principal
                   <input
+                    className="ufac-input"
                     list="provas"
                     value={item.principal}
                     placeholder={externo(item) || "Link, GLPI# ou processo SEI"}
@@ -615,6 +758,7 @@ export default function App() {
                 </datalist>
                 {item.referencias.length > 1 && (
                   <select
+                    className="ufac-input"
                     aria-label="Escolher comprovante principal"
                     value=""
                     onChange={(e) => mudar({ principal: e.target.value })}
@@ -632,9 +776,10 @@ export default function App() {
                     Confira antes de salvar.
                   </p>
                 )}
-                <label>
+                <label className="ufac-field">
                   Impedimentos (opcional)
                   <textarea
+                    className="ufac-input"
                     rows={2}
                     value={item.impedimento}
                     onChange={(e) => mudar({ impedimento: e.target.value })}
@@ -647,7 +792,7 @@ export default function App() {
               {item.id && !apagar && (
                 <button
                   type="button"
-                  className="perigo"
+                  className="ufac-btn ufac-btn--ghost perigo"
                   disabled={ocupado}
                   onClick={() => confirmar(true)}
                 >
@@ -656,6 +801,7 @@ export default function App() {
                 </button>
               )}
               <button
+                className="ufac-btn ufac-btn--secondary"
                 type="button"
                 disabled={ocupado}
                 onClick={() => (apagar ? confirmar(false) : fechar())}
@@ -663,7 +809,11 @@ export default function App() {
                 Cancelar
               </button>
               <button
-                className={apagar ? "excluir" : "primario"}
+                className={
+                  apagar
+                    ? "ufac-btn ufac-btn--destructive"
+                    : "ufac-btn ufac-btn--primary"
+                }
                 disabled={ocupado}
                 type="submit"
               >

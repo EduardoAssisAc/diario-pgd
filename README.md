@@ -30,7 +30,17 @@ O banco fica em `%LOCALAPPDATA%\br.dev.diariopgd\diario.sqlite`. O botão **Back
 
 Para restaurar, feche o aplicativo, guarde uma cópia do banco atual em outra pasta e copie o backup escolhido para a pasta do banco com o nome `diario.sqlite`. A restauração substitui todos os meses pela versão da cópia.
 
+## Interface da UFAC
+
+O menu lateral permite alternar entre Atividades, Lançamento SGD e Relatório. A seta ao lado da marca recolhe o menu e libera espaço para trabalhar com duas janelas. Em janelas estreitas, use o botão de menu no topo. O tema acompanha a preferência do Windows.
+
+A interface usa o UFAC Design System 3.1.1. O executável inclui os componentes e a fonte Inter e funciona offline. Ao distribuir o executável, mantenha a licença de Inter junto dele.
+
 ## Desenvolvimento
+
+Na primeira compilação, o [script de preparação](desktop/ufac.mjs) lê o commit `549815a` do clone local do Design System em `Documents/GitLab-UFAC/Docs/design-system-ufac` na pasta do usuário. Se o clone estiver em outro lugar, defina `$env:UFAC_DS` com o caminho completo antes de executar os comandos. É necessário ter Git e o commit disponível localmente.
+
+O npm prepara automaticamente os arquivos em `desktop/src/ufac` antes de iniciar o Vite ou compilar o projeto. A cópia fica fora do Git. Para atualizar o pacote, ajuste a revisão em `desktop/ufac.mjs` e compile novamente. Personalizações da interface ficam em `desktop/src/App.css`.
 
 Com Rust, WebView2, ferramentas C++ do Windows e Node 24 instalados, abra o PowerShell na raiz do repositório.
 

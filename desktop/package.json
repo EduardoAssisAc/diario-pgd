@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "prebuild": "node ufac.mjs",
+    "predev": "node ufac.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
